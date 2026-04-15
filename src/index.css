@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Override Leaflet z-index so it doesn't appear over modals */
+.leaflet-container {
+  z-index: 0;
+}
+
+/* Custom scrollbar */
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #d6d3d1 transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: #d6d3d1;
+    border-radius: 3px;
+  }
+}
+
+/* Photo carousel */
+.photo-carousel img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+
+/* Status badge helpers — applied via JS class names */
+.badge-watching  { @apply bg-blue-100 text-blue-800; }
+.badge-enquired  { @apply bg-amber-100 text-amber-800; }
+.badge-visited   { @apply bg-green-100 text-green-800; }
+.badge-passed    { @apply bg-gray-200 text-gray-600; }
+.badge-offer_made { @apply bg-purple-100 text-purple-800; }

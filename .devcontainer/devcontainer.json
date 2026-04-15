@@ -1,0 +1,36 @@
+{
+  "name": "Cabin Hunter",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
+
+  // Forward Vite's dev server port and open it automatically in the browser
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "Cabin Hunter Dev Server",
+      "onAutoForward": "openBrowser"
+    }
+  },
+
+  // Install npm deps automatically when the Codespace is created
+  "postCreateCommand": "npm install",
+
+  // Handy VS Code extensions for this stack
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "formulahendry.auto-rename-tag",
+        "dsznajder.es7-react-js-snippets"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "tailwindCSS.experimental.classRegex": [
+          ["clsx\\(([^)]*)\\)", "(?:'|\"|`)([^']*)(?:'|\"|`)"]
+        ]
+      }
+    }
+  }
+}
