@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { createContext, useContext, useState } from 'react'
-import { AuthProvider, useAuth } from './hooks/useAuth.js'
+import { AuthProvider, useAuth } from './hooks/useAuth.jsx'
 import LoginForm from './components/Auth/LoginForm.jsx'
 import Header from './components/Layout/Header.jsx'
 import ListingTracker from './components/Listings/ListingTracker.jsx'

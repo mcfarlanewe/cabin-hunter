@@ -3,7 +3,7 @@
 // Authentication → Users → "Add user". Then give each person their credentials.
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useAuth } from '../../hooks/useAuth.js'
+import { useAuth } from '../../hooks/useAuth.jsx'
 
 export default function LoginForm() {
   const { signIn, user } = useAuth()
