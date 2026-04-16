@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase.jsx'
+import { getListings, saveListings, getVotesForListing } from '../../lib/storage.jsx'
 import { computeScore, scoreLabel } from '../../lib/scoring.jsx'
 import { formatDriveTime } from '../../lib/googleMaps.jsx'
-import { useAuth } from '../../hooks/useAuth.jsx'
 import NotesList from './NotesList.jsx'
 import VoteButtons from '../Voting/VoteButtons.jsx'
 import DueDiligenceChecklist from '../Checklist/DueDiligenceChecklist.jsx'
@@ -34,60 +33,46 @@ function formatPrice(price) {
 export default function ListingDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
 
-  const [listing, setListing] = useState(null)
-  const [votes, setVotes] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [photoIdx, setPhotoIdx] = useState(0)
-  const [showEditForm, setShowEditForm] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  const [listing, setListing]             = useState(null)
+  const [votes, setVotes]                 = useState([])
+  const [loading, setLoading]             = useState(true)
+  const [photoIdx, setPhotoIdx]           = useState(0)
+  const [showEditForm, setShowEditForm]   = useState(false)
+  const [deleting, setDeleting]           = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 
-  async function fetchListing() {
-    const { data: listingData } = await supabase
-      .from('listings')
-      .select('*')
-      .eq('id', id)
-      .single()
-
-    const { data: votesData } = await supabase
-      .from('votes')
-      .select('*')
-      .eq('listing_id', id)
-
-    setListing(listingData)
-    setVotes(votesData || [])
+  function loadListing() {
+    const found = getListings().find((l) => l.id === id) || null
+    setListing(found)
+    setVotes(found ? getVotesForListing(id) : [])
     setLoading(false)
   }
 
   useEffect(() => {
-    fetchListing()
+    loadListing()
+    window.addEventListener('cabin_hunter_update', loadListing)
+    return () => window.removeEventListener('cabin_hunter_update', loadListing)
   }, [id])
 
-  async function handleUpdate(updates) {
-    const { score } = computeScore({ ...listing, ...updates }, votes)
-    const { data, error } = await supabase
-      .from('listings')
-      .update({ ...updates, score })
-      .eq('id', id)
-      .select()
-      .single()
-
-    if (error) throw error
-    setListing(data)
+  function handleUpdate(updates) {
+    const all = getListings()
+    const idx = all.findIndex((l) => l.id === id)
+    if (idx === -1) return
+    const currentVotes = getVotesForListing(id)
+    const merged = { ...all[idx], ...updates, updated_at: new Date().toISOString() }
+    const { score } = computeScore(merged, currentVotes)
+    merged.score = score
+    const newAll = [...all]
+    newAll[idx] = merged
+    saveListings(newAll)
+    setListing(merged)
   }
 
-  async function handleDelete() {
+  function handleDelete() {
     setDeleting(true)
-    try {
-      const { error } = await supabase.from('listings').delete().eq('id', id)
-      if (error) throw error
-      navigate('/')
-    } catch (err) {
-      alert('Delete failed: ' + err.message)
-      setDeleting(false)
-    }
+    saveListings(getListings().filter((l) => l.id !== id))
+    navigate('/')
   }
 
   if (loading) {
@@ -114,16 +99,15 @@ export default function ListingDetail() {
   const { score, breakdown } = computeScore(listing, votes)
   const { colorClass } = scoreLabel(score)
   const photos = listing.photos || []
-  const canEdit = listing.added_by === user?.id
 
   const breakdownItems = [
-    { label: 'Drive time', value: breakdown.driveTime, max: 10 },
-    { label: 'Bedrooms', value: breakdown.bedrooms, max: 20 },
-    { label: 'Fireplace', value: breakdown.fireplace, max: 15 },
-    { label: 'Wooded setting', value: breakdown.wooded, max: 15 },
-    { label: 'Near water', value: breakdown.nearWater, max: 15 },
-    { label: 'Price', value: breakdown.price, max: 15 },
-    { label: 'Both love bonus', value: breakdown.bothLoveBonus, max: 10 },
+    { label: 'Drive time',     value: breakdown.driveTime,     max: 10 },
+    { label: 'Bedrooms',       value: breakdown.bedrooms,      max: 20 },
+    { label: 'Fireplace',      value: breakdown.fireplace,     max: 15 },
+    { label: 'Wooded setting', value: breakdown.wooded,        max: 15 },
+    { label: 'Near water',     value: breakdown.nearWater,     max: 15 },
+    { label: 'Price',          value: breakdown.price,         max: 15 },
+    { label: 'Both love bonus',value: breakdown.bothLoveBonus, max: 10 },
   ]
 
   return (
@@ -188,7 +172,6 @@ export default function ListingDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: main info */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Header */}
           <div>
             <div className="flex flex-wrap items-start gap-2 mb-2">
               <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_BADGES[listing.status] || ''}`}>
@@ -209,16 +192,13 @@ export default function ListingDetail() {
 
           {/* Details grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <Stat icon="🛏" label="Bedrooms" value={listing.bedrooms ?? '—'} />
-            <Stat icon="🚗" label="Drive from Sydney" value={formatDriveTime(listing.drive_time_minutes)} />
-            <Stat
-              icon="📐"
-              label="Land Size"
-              value={listing.land_size ? `${listing.land_size} ${listing.land_size_unit}` : '—'}
-            />
-            <Stat icon="🔥" label="Fireplace" value={listing.fireplace ? 'Yes' : 'No'} />
-            <Stat icon="🌲" label="Wooded" value={listing.wooded ? 'Yes' : 'No'} />
-            <Stat icon="💧" label="Near Water" value={listing.near_water ? 'Yes' : 'No'} primary={listing.near_water} />
+            <Stat icon="🛏"  label="Bedrooms"         value={listing.bedrooms ?? '—'} />
+            <Stat icon="🚗"  label="Drive from Sydney" value={formatDriveTime(listing.drive_time_minutes)} />
+            <Stat icon="📐"  label="Land Size"
+              value={listing.land_size ? `${listing.land_size} ${listing.land_size_unit}` : '—'} />
+            <Stat icon="🔥"  label="Fireplace"   value={listing.fireplace  ? 'Yes' : 'No'} />
+            <Stat icon="🌲"  label="Wooded"      value={listing.wooded     ? 'Yes' : 'No'} />
+            <Stat icon="💧"  label="Near Water"  value={listing.near_water ? 'Yes' : 'No'} primary={listing.near_water} />
           </div>
 
           {/* External link */}
@@ -266,33 +246,28 @@ export default function ListingDetail() {
 
         {/* Right: voting + checklist + actions */}
         <div className="space-y-4">
-          {/* Voting */}
           <div className="bg-white rounded-xl border border-stone-200 p-4">
             <VoteButtons listingId={listing.id} />
           </div>
 
-          {/* Due diligence */}
           <div className="bg-white rounded-xl border border-stone-200 p-4">
             <DueDiligenceChecklist listingId={listing.id} />
           </div>
 
-          {/* Actions */}
-          {canEdit && (
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={() => setShowEditForm(true)}
-                className="w-full py-2.5 text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg transition-colors"
-              >
-                Edit Listing
-              </button>
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                className="w-full py-2.5 text-sm font-medium bg-red-50 hover:bg-red-100 text-red-700 rounded-lg transition-colors"
-              >
-                Delete Listing
-              </button>
-            </div>
-          )}
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={() => setShowEditForm(true)}
+              className="w-full py-2.5 text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg transition-colors"
+            >
+              Edit Listing
+            </button>
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              className="w-full py-2.5 text-sm font-medium bg-red-50 hover:bg-red-100 text-red-700 rounded-lg transition-colors"
+            >
+              Delete Listing
+            </button>
+          </div>
         </div>
       </div>
 
@@ -300,7 +275,7 @@ export default function ListingDetail() {
       {showEditForm && (
         <ListingForm
           listing={listing}
-          onSave={handleUpdate}
+          onSave={(updates) => { handleUpdate(updates); setShowEditForm(false) }}
           onClose={() => setShowEditForm(false)}
         />
       )}
@@ -311,7 +286,7 @@ export default function ListingDetail() {
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
             <h3 className="text-lg font-semibold text-stone-800 mb-2">Delete this listing?</h3>
             <p className="text-sm text-stone-500 mb-5">
-              This will permanently delete the listing, all notes, votes, and checklist data. This cannot be undone.
+              This will permanently remove the listing, all notes, votes, and checklist data from your browser. This cannot be undone.
             </p>
             <div className="flex gap-3">
               <button

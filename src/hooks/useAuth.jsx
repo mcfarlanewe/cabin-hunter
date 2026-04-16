@@ -1,40 +1,37 @@
-import { useState, useEffect, useContext, createContext } from 'react'
-import { supabase } from '../lib/supabase.jsx'
+import { useState, useContext, createContext } from 'react'
+
+/**
+ * Persona-based identity — no passwords, no server, no login screen.
+ *
+ * There are two fixed personas. The active persona is remembered in localStorage
+ * per browser so each person naturally stays as themselves on their own device.
+ *
+ * To change the display names, edit the PERSONAS array below.
+ */
+export const PERSONAS = [
+  { id: 'person1', name: 'Will' },
+  { id: 'person2', name: 'Partner' },
+]
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [personaId, setPersonaId] = useState(
+    () => localStorage.getItem('cabin_hunter_persona') || 'person1'
+  )
 
-  useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
+  const persona = PERSONAS.find((p) => p.id === personaId) || PERSONAS[0]
 
-    // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-    })
+  // `user` is shaped like the old Supabase user object so component code needs no changes.
+  const user = { id: personaId, email: persona.name }
 
-    return () => subscription.unsubscribe()
-  }, [])
-
-  async function signIn(email, password) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) throw error
-    return data
-  }
-
-  async function signOut() {
-    const { error } = await supabase.auth.signOut()
-    if (error) throw error
+  function switchPersona(id) {
+    setPersonaId(id)
+    localStorage.setItem('cabin_hunter_persona', id)
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, persona, personas: PERSONAS, switchPersona }}>
       {children}
     </AuthContext.Provider>
   )

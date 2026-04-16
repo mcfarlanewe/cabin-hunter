@@ -5,8 +5,6 @@ import { useListings } from '../../hooks/useListings.jsx'
 import { computeScore } from '../../lib/scoring.jsx'
 import { scoreLabel } from '../../lib/scoring.jsx'
 import { formatDriveTime } from '../../lib/googleMaps.jsx'
-import { useAuth } from '../../hooks/useAuth.jsx'
-
 const REGIONS = [
   { value: 'blue_mountains',    label: 'Blue Mountains' },
   { value: 'southern_highlands', label: 'Southern Highlands' },

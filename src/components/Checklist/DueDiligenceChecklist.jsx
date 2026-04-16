@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
-import { supabase } from '../../lib/supabase.jsx'
+import { useState, useEffect } from 'react'
+import { getChecklists, saveChecklists } from '../../lib/storage.jsx'
 import { useAuth } from '../../hooks/useAuth.jsx'
 
 const ITEMS = [
@@ -26,96 +26,47 @@ function formatDate(ts) {
 
 export default function DueDiligenceChecklist({ listingId }) {
   const { user } = useAuth()
-  const [checklist, setChecklist] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [notes, setNotes] = useState('')
+  const [checklist, setChecklist] = useState({})
+  const [notes, setNotes]         = useState('')
+  const [saving, setSaving]       = useState(false)
 
-  const fetchChecklist = useCallback(async () => {
-    const { data } = await supabase
-      .from('checklists')
-      .select('*')
-      .eq('listing_id', listingId)
-      .maybeSingle()
-
-    if (data) {
-      setChecklist(data)
-      setNotes(data.notes || '')
-    }
-    setLoading(false)
-  }, [listingId])
+  function load() {
+    const all = getChecklists()
+    const data = all[listingId] || {}
+    setChecklist(data)
+    setNotes(data.notes || '')
+  }
 
   useEffect(() => {
-    fetchChecklist()
-  }, [fetchChecklist])
+    load()
+    window.addEventListener('cabin_hunter_update', load)
+    return () => window.removeEventListener('cabin_hunter_update', load)
+  }, [listingId])
 
-  async function toggleItem(key) {
-    if (!user) return
-    const current = checklist?.[key] ?? false
-    const updated = !current
-    const displayName = user.email?.split('@')[0] || 'User'
-
-    const newState = {
-      ...(checklist || {}),
-      listing_id: listingId,
-      [key]: updated,
+  function persist(patch) {
+    setSaving(true)
+    const all = getChecklists()
+    const updated = {
+      ...(all[listingId] || {}),
+      ...patch,
       updated_at: new Date().toISOString(),
-      updated_by: user.id,
-      _updater_name: displayName,
+      updated_by_name: user.email,
     }
-
-    setChecklist(newState)
-    setSaving(true)
-
-    try {
-      const upsertData = {
-        listing_id: listingId,
-        [key]: updated,
-        updated_at: new Date().toISOString(),
-        updated_by: user.id,
-      }
-
-      const { data, error } = await supabase
-        .from('checklists')
-        .upsert(upsertData, { onConflict: 'listing_id' })
-        .select()
-        .single()
-
-      if (error) throw error
-      setChecklist(data)
-    } catch (err) {
-      console.error('Checklist save error:', err)
-    } finally {
-      setSaving(false)
-    }
+    saveChecklists({ ...all, [listingId]: updated })
+    setChecklist(updated)
+    setSaving(false)
   }
 
-  async function saveNotes() {
-    if (!user) return
-    setSaving(true)
-    try {
-      const { data, error } = await supabase
-        .from('checklists')
-        .upsert(
-          { listing_id: listingId, notes, updated_at: new Date().toISOString(), updated_by: user.id },
-          { onConflict: 'listing_id' }
-        )
-        .select()
-        .single()
-
-      if (error) throw error
-      setChecklist(data)
-    } finally {
-      setSaving(false)
-    }
+  function toggleItem(key) {
+    persist({ [key]: !checklist[key] })
   }
 
-  const checkedCount = ITEMS.filter((item) => checklist?.[item.key]).length
-  const progress = Math.round((checkedCount / ITEMS.length) * 100)
-
-  if (loading) {
-    return <div className="h-40 bg-stone-100 rounded-lg animate-pulse" />
+  function saveNotes() {
+    persist({ notes })
   }
+
+  const checkedCount = ITEMS.filter((item) => checklist[item.key]).length
+  const progress     = Math.round((checkedCount / ITEMS.length) * 100)
 
   return (
     <div className="space-y-4">
@@ -143,19 +94,20 @@ export default function DueDiligenceChecklist({ listingId }) {
       {/* Items */}
       <div className="space-y-2">
         {ITEMS.map((item) => {
-          const checked = checklist?.[item.key] ?? false
+          const checked = !!checklist[item.key]
           return (
-            <label
-              key={item.key}
-              className="flex items-center gap-3 cursor-pointer group"
-            >
+            <label key={item.key} className="flex items-center gap-3 cursor-pointer group">
               <input
                 type="checkbox"
                 checked={checked}
                 onChange={() => toggleItem(item.key)}
                 className="w-4 h-4 accent-amber-500 shrink-0"
               />
-              <span className={`text-sm transition-colors ${checked ? 'text-stone-400 line-through' : 'text-stone-700 group-hover:text-stone-900'}`}>
+              <span className={`text-sm transition-colors ${
+                checked
+                  ? 'text-stone-400 line-through'
+                  : 'text-stone-700 group-hover:text-stone-900'
+              }`}>
                 {item.label}
               </span>
             </label>
@@ -168,7 +120,7 @@ export default function DueDiligenceChecklist({ listingId }) {
         <label className="block text-xs font-medium text-stone-600 mb-1">Notes</label>
         <textarea
           className="w-full text-sm border border-stone-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none min-h-[80px]"
-          placeholder="Any additional notes on due diligence..."
+          placeholder="Any additional notes on due diligence…"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           onBlur={saveNotes}
@@ -177,13 +129,12 @@ export default function DueDiligenceChecklist({ listingId }) {
 
       {/* Footer */}
       <div className="flex items-center justify-between">
-        {checklist?.updated_at ? (
+        {checklist.updated_at ? (
           <p className="text-xs text-stone-400">
             Last updated {formatDate(checklist.updated_at)}
+            {checklist.updated_by_name ? ` by ${checklist.updated_by_name}` : ''}
           </p>
-        ) : (
-          <span />
-        )}
+        ) : <span />}
         {saving && <span className="text-xs text-stone-400 animate-pulse">Saving…</span>}
       </div>
     </div>

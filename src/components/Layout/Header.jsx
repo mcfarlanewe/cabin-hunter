@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth.jsx'
 import { useComparison } from '../../App.jsx'
 
@@ -11,15 +11,9 @@ const navLinks = [
 ]
 
 export default function Header() {
-  const { user, signOut } = useAuth()
+  const { persona, personas, switchPersona } = useAuth()
   const { compareIds } = useComparison()
-  const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
-
-  async function handleSignOut() {
-    await signOut()
-    navigate('/login')
-  }
 
   const navLinkClass = ({ isActive }) =>
     `text-sm font-medium px-3 py-1.5 rounded-lg transition-colors ${
@@ -32,8 +26,9 @@ export default function Header() {
     <header className="bg-white border-b border-stone-200 sticky top-0 z-40">
       <div className="container mx-auto px-4 max-w-7xl">
         <div className="flex items-center justify-between h-14">
+
           {/* Logo */}
-          <NavLink to="/" className="flex items-center gap-2 font-bold text-stone-800 text-lg">
+          <NavLink to="/" className="flex items-center gap-2 font-bold text-stone-800 text-lg shrink-0">
             <span>🏕️</span>
             <span>Cabin Hunter</span>
           </NavLink>
@@ -52,15 +47,18 @@ export default function Header() {
             ))}
           </nav>
 
-          {/* User + logout */}
-          <div className="hidden md:flex items-center gap-3">
-            <span className="text-xs text-stone-400 truncate max-w-[160px]">{user?.email}</span>
-            <button
-              onClick={handleSignOut}
-              className="text-xs text-stone-500 hover:text-stone-800 px-3 py-1.5 rounded-lg border border-stone-200 hover:border-stone-300 transition-colors"
+          {/* Persona switcher (desktop) */}
+          <div className="hidden md:flex items-center gap-2">
+            <span className="text-xs text-stone-400">Voting as:</span>
+            <select
+              value={persona.id}
+              onChange={(e) => switchPersona(e.target.value)}
+              className="text-xs text-stone-700 border border-stone-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
             >
-              Sign out
-            </button>
+              {personas.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
           </div>
 
           {/* Mobile hamburger */}
@@ -100,14 +98,19 @@ export default function Header() {
                 )}
               </NavLink>
             ))}
-            <div className="pt-2 border-t border-stone-100 flex items-center justify-between">
-              <span className="text-xs text-stone-400 truncate">{user?.email}</span>
-              <button
-                onClick={handleSignOut}
-                className="text-xs text-stone-500 hover:text-stone-800 px-3 py-1.5 rounded-lg border border-stone-200"
+
+            {/* Persona switcher (mobile) */}
+            <div className="pt-2 border-t border-stone-100 flex items-center gap-2">
+              <span className="text-xs text-stone-400">Voting as:</span>
+              <select
+                value={persona.id}
+                onChange={(e) => { switchPersona(e.target.value); setMenuOpen(false) }}
+                className="text-xs text-stone-700 border border-stone-200 rounded-lg px-2 py-1 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
               >
-                Sign out
-              </button>
+                {personas.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
             </div>
           </div>
         )}

@@ -1,7 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { createContext, useContext, useState } from 'react'
-import { AuthProvider, useAuth } from './hooks/useAuth.jsx'
-import LoginForm from './components/Auth/LoginForm.jsx'
+import { AuthProvider } from './hooks/useAuth.jsx'
 import Header from './components/Layout/Header.jsx'
 import ListingTracker from './components/Listings/ListingTracker.jsx'
 import ListingDetail from './components/Listings/ListingDetail.jsx'
@@ -9,7 +8,7 @@ import DomainSearch from './components/Search/DomainSearch.jsx'
 import MapView from './components/Map/MapView.jsx'
 import ComparisonView from './components/Comparison/ComparisonView.jsx'
 
-// ── Comparison Context ────────────────────────────────────────
+// ── Comparison Context ────────────────────────────────────────────────────────
 // Tracks which listings (up to 4) are selected for comparison.
 export const ComparisonContext = createContext(null)
 
@@ -19,7 +18,7 @@ export function ComparisonProvider({ children }) {
   function toggleCompare(id) {
     setCompareIds((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id)
-      if (prev.length >= 4) return prev  // max 4
+      if (prev.length >= 4)  return prev
       return [...prev, id]
     })
   }
@@ -28,9 +27,7 @@ export function ComparisonProvider({ children }) {
     setCompareIds((prev) => prev.filter((x) => x !== id))
   }
 
-  function clearCompare() {
-    setCompareIds([])
-  }
+  function clearCompare() { setCompareIds([]) }
 
   return (
     <ComparisonContext.Provider value={{ compareIds, toggleCompare, removeFromCompare, clearCompare }}>
@@ -45,28 +42,8 @@ export function useComparison() {
   return ctx
 }
 
-// ── Protected Route ───────────────────────────────────────────
-function RequireAuth({ children }) {
-  const { user, loading } = useAuth()
-  const location = useLocation()
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-stone-50">
-        <div className="text-stone-400 text-lg animate-pulse">Loading...</div>
-      </div>
-    )
-  }
-
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />
-  }
-
-  return children
-}
-
-// ── Authenticated Layout ──────────────────────────────────────
-function AuthenticatedLayout({ children }) {
+// ── App layout ────────────────────────────────────────────────────────────────
+function Layout({ children }) {
   return (
     <div className="min-h-screen bg-stone-50 flex flex-col">
       <Header />
@@ -77,83 +54,20 @@ function AuthenticatedLayout({ children }) {
   )
 }
 
-// ── App ───────────────────────────────────────────────────────
+// ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <ComparisonProvider>
           <Routes>
-            <Route path="/login" element={<LoginForm />} />
-
-            <Route
-              path="/"
-              element={
-                <RequireAuth>
-                  <AuthenticatedLayout>
-                    <ListingTracker />
-                  </AuthenticatedLayout>
-                </RequireAuth>
-              }
-            />
-
-            <Route
-              path="/listing/:id"
-              element={
-                <RequireAuth>
-                  <AuthenticatedLayout>
-                    <ListingDetail />
-                  </AuthenticatedLayout>
-                </RequireAuth>
-              }
-            />
-
-            <Route
-              path="/search"
-              element={
-                <RequireAuth>
-                  <AuthenticatedLayout>
-                    <DomainSearch />
-                  </AuthenticatedLayout>
-                </RequireAuth>
-              }
-            />
-
-            <Route
-              path="/map"
-              element={
-                <RequireAuth>
-                  <AuthenticatedLayout>
-                    <MapView />
-                  </AuthenticatedLayout>
-                </RequireAuth>
-              }
-            />
-
-            <Route
-              path="/compare"
-              element={
-                <RequireAuth>
-                  <AuthenticatedLayout>
-                    <ComparisonView />
-                  </AuthenticatedLayout>
-                </RequireAuth>
-              }
-            />
-
-            {/* /add route: pre-fill form from bookmarklet query params */}
-            <Route
-              path="/add"
-              element={
-                <RequireAuth>
-                  <AuthenticatedLayout>
-                    <ListingTracker openAddForm />
-                  </AuthenticatedLayout>
-                </RequireAuth>
-              }
-            />
-
-            {/* Fallback */}
+            <Route path="/" element={<Layout><ListingTracker /></Layout>} />
+            <Route path="/listing/:id" element={<Layout><ListingDetail /></Layout>} />
+            <Route path="/search" element={<Layout><DomainSearch /></Layout>} />
+            <Route path="/map" element={<Layout><MapView /></Layout>} />
+            <Route path="/compare" element={<Layout><ComparisonView /></Layout>} />
+            {/* Bookmarklet pre-fill route */}
+            <Route path="/add" element={<Layout><ListingTracker openAddForm /></Layout>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </ComparisonProvider>

@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useListings } from '../../hooks/useListings.jsx'
+import { getVotes } from '../../lib/storage.jsx'
 import { useAuth } from '../../hooks/useAuth.jsx'
-import { supabase } from '../../lib/supabase.jsx'
+import { getVoteResult } from '../../hooks/useVotes.jsx'
 import { computeScore } from '../../lib/scoring.jsx'
 import ListingCard from './ListingCard.jsx'
 import ListingFilters from './ListingFilters.jsx'
 import ListingForm from './ListingForm.jsx'
-import { getVoteResult } from '../../hooks/useVotes.jsx'
 
 function SkeletonCard() {
   return (
@@ -29,74 +29,45 @@ export default function ListingTracker({ openAddForm: openAddFormProp }) {
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
 
-  const [filters, setFilters] = useState({ sortBy: 'created_at' })
-  const [showForm, setShowForm] = useState(false)
-  const [myVotes, setMyVotes] = useState({}) // listingId -> vote string
-  const [voteCounts, setVoteCounts] = useState({}) // listingId -> count
+  const [filters, setFilters]               = useState({ sortBy: 'created_at' })
+  const [showForm, setShowForm]             = useState(false)
+  const [prefilledListing, setPrefilledListing] = useState(null)
+  const [allVotes, setAllVotes]             = useState({})
 
   const { listings, loading, error, addListing } = useListings(filters)
 
-  // Handle bookmarklet pre-fill: /add?url=...&price=...&address=...
-  const [prefilledListing, setPrefilledListing] = useState(null)
+  // Load votes map for showing vote chips on cards
+  function loadVotes() {
+    setAllVotes(getVotes())
+  }
+
+  useEffect(() => {
+    loadVotes()
+    window.addEventListener('cabin_hunter_update', loadVotes)
+    return () => window.removeEventListener('cabin_hunter_update', loadVotes)
+  }, [])
+
+  // Bookmarklet pre-fill: /add?url=...&price=...&address=...
   useEffect(() => {
     if (openAddFormProp) {
-      const url = searchParams.get('url') || ''
-      const price = searchParams.get('price') || ''
-      const address = searchParams.get('address') || ''
-      setPrefilledListing({ url, price: price ? parseInt(price, 10) : undefined, address })
+      setPrefilledListing({
+        url:     searchParams.get('url')     || '',
+        price:   searchParams.get('price')   ? parseInt(searchParams.get('price'), 10) : undefined,
+        address: searchParams.get('address') || '',
+      })
       setShowForm(true)
     }
   }, [openAddFormProp])
 
-  // Fetch all of our own votes in one query
-  useEffect(() => {
-    if (!user || listings.length === 0) return
-
-    async function fetchMyVotes() {
-      const listingIds = listings.map((l) => l.id)
-      const { data } = await supabase
-        .from('votes')
-        .select('listing_id, vote')
-        .eq('user_id', user.id)
-        .in('listing_id', listingIds)
-
-      const map = {}
-      ;(data || []).forEach((v) => { map[v.listing_id] = v.vote })
-      setMyVotes(map)
-    }
-
-    async function fetchVoteCounts() {
-      // We can only count our own rows via RLS, so we use the RPC if available.
-      // Fallback: mark "bothVoted" as false (conservative).
-      try {
-        const { data } = await supabase.rpc('get_all_vote_counts')
-        if (data) {
-          const map = {}
-          data.forEach((row) => { map[row.listing_id] = row.vote_count })
-          setVoteCounts(map)
-        }
-      } catch {
-        // RPC not available — leave voteCounts empty
-      }
-    }
-
-    fetchMyVotes()
-    fetchVoteCounts()
-  }, [listings, user])
-
-  async function handleAddListing(listingData) {
+  function handleAddListing(listingData) {
     const { score } = computeScore(listingData, [])
-    await addListing({ ...listingData, score })
+    addListing({ ...listingData, score })
     setShowForm(false)
     setPrefilledListing(null)
   }
 
   if (error) {
-    return (
-      <div className="text-center py-16">
-        <p className="text-red-500 text-sm">{error}</p>
-      </div>
-    )
+    return <div className="text-center py-16"><p className="text-red-500 text-sm">{error}</p></div>
   }
 
   return (
@@ -145,21 +116,27 @@ export default function ListingTracker({ openAddForm: openAddFormProp }) {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {listings.map((listing) => {
-            const myVote = myVotes[listing.id] || null
-            const count = voteCounts[listing.id] || 0
-            const bothVoted = count >= 2
-            // We don't know the partner's vote here (RLS-protected), so we can only
-            // show voteResult if the listing score includes the both-love bonus,
-            // which signals both voted love. Otherwise show a generic chip via
-            // the VoteButtons in detail view.
-            const voteResult = null // Full reveal is in ListingDetail / VoteButtons
+            const forListing = allVotes[listing.id] || {}
+            const myVote     = forListing[user.id] || null
+            const allVotesArr = Object.values(forListing).filter(Boolean)
+            const bothVoted  = allVotesArr.length >= 2
+
+            // Only reveal combined result once both have voted
+            let voteResult = null
+            if (bothVoted) {
+              const otherVote = Object.entries(forListing).find(([pid]) => pid !== user.id)
+              if (otherVote && myVote) {
+                voteResult = getVoteResult(myVote, otherVote[1])
+              }
+            }
+
             return (
               <ListingCard
                 key={listing.id}
                 listing={listing}
                 myVote={myVote}
                 voteResult={voteResult}
-                bothVoted={false}
+                bothVoted={bothVoted}
               />
             )
           })}
