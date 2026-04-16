@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useListings } from '../../hooks/useListings.js'
+import { useListings } from '../../hooks/useListings.jsx'
 import { useAuth } from '../../hooks/useAuth.jsx'
-import { supabase } from '../../lib/supabase.js'
-import { computeScore } from '../../lib/scoring.js'
+import { supabase } from '../../lib/supabase.jsx'
+import { computeScore } from '../../lib/scoring.jsx'
 import ListingCard from './ListingCard.jsx'
 import ListingFilters from './ListingFilters.jsx'
 import ListingForm from './ListingForm.jsx'
-import { getVoteResult } from '../../hooks/useVotes.js'
+import { getVoteResult } from '../../hooks/useVotes.jsx'
 
 function SkeletonCard() {
   return (

@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase.js'
+import { supabase } from '../../lib/supabase.jsx'
 import { useComparison } from '../../App.jsx'
-import { scoreLabel } from '../../lib/scoring.js'
-import { formatDriveTime } from '../../lib/googleMaps.js'
+import { scoreLabel } from '../../lib/scoring.jsx'
+import { formatDriveTime } from '../../lib/googleMaps.jsx'
 
 function formatPrice(price) {
   if (!price) return 'POA'

@@ -1,4 +1,4 @@
-import { useVotes } from '../../hooks/useVotes.js'
+import { useVotes } from '../../hooks/useVotes.jsx'
 
 const VOTE_OPTIONS = [
   { value: 'love', emoji: '❤️', label: 'Love' },

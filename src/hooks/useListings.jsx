@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import { supabase } from '../lib/supabase.js'
-import { computeScore } from '../lib/scoring.js'
+import { supabase } from '../lib/supabase.jsx'
+import { computeScore } from '../lib/scoring.jsx'
 
 /**
  * Fetches and subscribes to listings, with optional filters.

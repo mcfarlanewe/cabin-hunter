@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import { getDriveTime } from '../../lib/googleMaps.js'
-import { parseListingUrl } from '../../lib/urlParser.js'
+import { getDriveTime } from '../../lib/googleMaps.jsx'
+import { parseListingUrl } from '../../lib/urlParser.jsx'
 
 const REGIONS = [
   { value: 'blue_mountains',     label: 'Blue Mountains' },

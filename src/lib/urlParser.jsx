@@ -11,7 +11,7 @@
  *   enrichment is possible without scraping (which violates REA ToS).
  */
 
-import { fetchListingById } from './domainApi.js'
+import { fetchListingById } from './domainApi.jsx'
 
 /**
  * Parses a Domain or REA listing URL and returns a partial listing object.

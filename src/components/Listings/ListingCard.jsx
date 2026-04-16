@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import { scoreLabel } from '../../lib/scoring.js'
-import { formatDriveTime } from '../../lib/googleMaps.js'
+import { scoreLabel } from '../../lib/scoring.jsx'
+import { formatDriveTime } from '../../lib/googleMaps.jsx'
 import { useComparison } from '../../App.jsx'
 
 const STATUS_BADGES = {

@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react'
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase.js'
-import { scoreLabel } from '../../lib/scoring.js'
-import { formatDriveTime } from '../../lib/googleMaps.js'
+import { supabase } from '../../lib/supabase.jsx'
+import { scoreLabel } from '../../lib/scoring.jsx'
+import { formatDriveTime } from '../../lib/googleMaps.jsx'
 
 // Fix Leaflet default icon paths when bundled with Vite
 delete L.Icon.Default.prototype._getIconUrl

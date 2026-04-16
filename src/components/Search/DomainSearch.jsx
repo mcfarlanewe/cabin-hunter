@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { searchListings } from '../../lib/domainApi.js'
-import { useListings } from '../../hooks/useListings.js'
-import { computeScore } from '../../lib/scoring.js'
-import { scoreLabel } from '../../lib/scoring.js'
-import { formatDriveTime } from '../../lib/googleMaps.js'
+import { searchListings } from '../../lib/domainApi.jsx'
+import { useListings } from '../../hooks/useListings.jsx'
+import { computeScore } from '../../lib/scoring.jsx'
+import { scoreLabel } from '../../lib/scoring.jsx'
+import { formatDriveTime } from '../../lib/googleMaps.jsx'
 import { useAuth } from '../../hooks/useAuth.jsx'
 
 const REGIONS = [
